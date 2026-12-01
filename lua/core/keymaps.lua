@@ -1,0 +1,7 @@
+vim.keymap.set("n", "<leader>bd", "<cmd>bdelete<cr>", { desc = "Close current buffer" })
+vim.keymap.set("n", "<leader>d", vim.diagnostic.open_float, { desc = "Show error/warning under cursor" })
+vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "Code actions (auto-import, quick fix)" })
+vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, { desc = "Rename symbol" })
+vim.keymap.set("n", "<leader>fm", function()
+vim.lsp.buf.format({ async = true })
+end, { desc = "Format current buffer" })
