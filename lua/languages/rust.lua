@@ -3,6 +3,7 @@ return {
     lsp = "rust_analyzer",
     treesitter = { "rust" },
     dap = "codelldb",
+    formatter = "cargo fmt",
     runner = {
         run = "cargo run",
         test_cursor = function()
