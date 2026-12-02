@@ -2,6 +2,19 @@ return {
     name = "rust",
     lsp = "rust_analyzer",
     treesitter = { "rust" },
+    runner = {
+        run = "cargo run",
+        test_cursor = function()
+            return "cargo test " .. vim.fn.expand("<cword>") .. " -- --nocapture"
+        end,
+        test_file = function()
+            local mod_name = vim.fn.expand("%:t:r")
+            if mod_name == "main" or mod_name == "lib" then
+                return "cargo test -- --nocapture"
+            end
+            return "cargo test " .. mod_name .. " -- --nocapture"
+        end,
+    },
     lsp_settings = {
         ["rust-analyzer"] = {
             check = {
