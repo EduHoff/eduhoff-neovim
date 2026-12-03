@@ -31,6 +31,30 @@ local function save_if_modified()
     end
 end
 
+local function open_runner_terminal(cmd)
+    vim.cmd("botright 15split | terminal " .. cmd)
+    local buf = vim.api.nvim_get_current_buf()
+
+    vim.api.nvim_create_autocmd("BufWinLeave", {
+        buffer = buf,
+        once = true,
+        callback = function()
+            vim.schedule(function()
+                if not vim.api.nvim_buf_is_valid(buf) then
+                    return
+                end
+                if #vim.fn.win_findbuf(buf) == 0 then
+                    local job_id = vim.b[buf].terminal_job_id
+                    if job_id then
+                        pcall(vim.fn.jobstop, job_id)
+                    end
+                    pcall(vim.api.nvim_buf_delete, buf, { force = true })
+                end
+            end)
+        end,
+    })
+end
+
 local function run_project_builder(builder, root_dir)
     local actions = builder.get_actions(root_dir)
     if not actions or #actions == 0 then
@@ -49,7 +73,7 @@ local function run_project_builder(builder, root_dir)
         end
         save_if_modified()
         local full_cmd = "cd " .. vim.fn.shellescape(root_dir) .. " && " .. choice.cmd
-        vim.cmd("botright 15split | terminal " .. full_cmd)
+        open_runner_terminal(full_cmd)
     end)
 end
 
@@ -81,7 +105,7 @@ local function run_language_action(action)
         return
     end
 
-    vim.cmd("botright 15split | terminal " .. cmd)
+    open_runner_terminal(cmd)
 end
 
 local function format_code()
