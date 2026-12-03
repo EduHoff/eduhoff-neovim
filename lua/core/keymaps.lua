@@ -1,4 +1,5 @@
 local languages = require("languages")
+local builders = require("builders")
 
 local function get_current_language()
     local ft = vim.bo.filetype
@@ -11,7 +12,56 @@ local function get_current_language()
     return nil
 end
 
+local function find_project_builder()
+    local ft = vim.bo.filetype
+    for _, builder in ipairs(builders) do
+        if not builder.filetypes or vim.tbl_contains(builder.filetypes, ft) then
+            local root_dir = vim.fs.root(0, builder.markers)
+            if root_dir then
+                return builder, root_dir
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function save_if_modified()
+    if vim.bo.modified and vim.bo.buftype == "" then
+        vim.cmd("silent! update")
+    end
+end
+
+local function run_project_builder(builder, root_dir)
+    local actions = builder.get_actions(root_dir)
+    if not actions or #actions == 0 then
+        vim.notify("No build targets found for " .. builder.name, vim.log.levels.WARN)
+        return
+    end
+
+    vim.ui.select(actions, {
+        prompt = builder.name .. " (" .. vim.fn.fnamemodify(root_dir, ":t") .. "):",
+        format_item = function(item)
+            return item.label
+        end,
+    }, function(choice)
+        if not choice then
+            return
+        end
+        save_if_modified()
+        local full_cmd = "cd " .. vim.fn.shellescape(root_dir) .. " && " .. choice.cmd
+        vim.cmd("botright 15split | terminal " .. full_cmd)
+    end)
+end
+
 local function run_language_action(action)
+    if action == "run" then
+        local builder, root_dir = find_project_builder()
+        if builder and root_dir then
+            run_project_builder(builder, root_dir)
+            return
+        end
+    end
+
     local ft = vim.bo.filetype
     local target_lang = get_current_language()
 
@@ -20,13 +70,15 @@ local function run_language_action(action)
         return
     end
 
-    if vim.bo.modified and vim.bo.buftype == "" then
-        vim.cmd("silent! update")
-    end
+    save_if_modified()
 
     local cmd = target_lang.runner[action]
     if type(cmd) == "function" then
         cmd = cmd()
+    end
+
+    if not cmd then
+        return
     end
 
     vim.cmd("botright 15split | terminal " .. cmd)
@@ -36,9 +88,7 @@ local function format_code()
     local target_lang = get_current_language()
 
     if target_lang and target_lang.formatter then
-        if vim.bo.modified and vim.bo.buftype == "" then
-            vim.cmd("silent! update")
-        end
+        save_if_modified()
 
         local cmd = target_lang.formatter
         if type(cmd) == "function" then
