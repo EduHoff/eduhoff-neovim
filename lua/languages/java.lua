@@ -1,5 +1,15 @@
-local function get_package_name()
-    local lines = vim.api.nvim_buf_get_lines(0, 0, 50, false)
+local BUILD_MARKERS = {
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "settings.gradle",
+    "settings.gradle.kts",
+    ".project",
+    ".classpath",
+}
+
+local function get_package_name(bufnr)
+    local lines = vim.api.nvim_buf_get_lines(bufnr or 0, 0, 50, false)
     for _, line in ipairs(lines) do
         local pkg = line:match("^%s*package%s+([%w_.]+)%s*;")
         if pkg then
@@ -36,6 +46,131 @@ local function resolve_source_root(file_dir, pkg)
         return file_dir:sub(1, -#suffix - 1)
     end
     return file_dir
+end
+
+local function has_build_system(root_dir)
+    for _, marker in ipairs(BUILD_MARKERS) do
+        if vim.fn.filereadable(root_dir .. "/" .. marker) == 1 then
+            return true
+        end
+    end
+    return false
+end
+
+local function detect_source_paths(root_dir, bufnr)
+    root_dir = root_dir:gsub("/+$", "")
+    local paths = {}
+
+    if vim.fn.isdirectory(root_dir .. "/src/main/java") == 1 then
+        table.insert(paths, "src/main/java")
+        if vim.fn.isdirectory(root_dir .. "/src/test/java") == 1 then
+            table.insert(paths, "src/test/java")
+        end
+        return paths
+    end
+
+    if vim.fn.isdirectory(root_dir .. "/src") == 1 then
+        table.insert(paths, "src")
+    end
+    if vim.fn.isdirectory(root_dir .. "/test") == 1 then
+        table.insert(paths, "test")
+    end
+
+    if #paths > 0 then
+        return paths
+    end
+
+    if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
+        local buf_name = vim.api.nvim_buf_get_name(bufnr)
+        if buf_name ~= "" then
+            local file_dir = vim.fn.fnamemodify(buf_name, ":p:h")
+            local pkg = get_package_name(bufnr)
+            local abs_src = resolve_source_root(file_dir, pkg):gsub("/+$", "")
+
+            if abs_src == root_dir then
+                return { "." }
+            elseif abs_src:sub(1, #root_dir + 1) == root_dir .. "/" then
+                return { abs_src:sub(#root_dir + 2) }
+            end
+        end
+    end
+
+    return { "." }
+end
+
+local function build_unmanaged_settings(root_dir, bufnr)
+    return {
+        project = {
+            sourcePaths = detect_source_paths(root_dir, bufnr),
+            outputPath = "bin",
+            referencedLibraries = {
+                "lib/**/*.jar",
+                "libs/**/*.jar",
+            },
+        },
+    }
+end
+
+local function setup_jdtls_unmanaged()
+    vim.lsp.config("jdtls", {
+        before_init = function(params, config)
+            local root_dir = config.root_dir
+            if not root_dir or has_build_system(root_dir) then
+                return
+            end
+
+            local java_settings = build_unmanaged_settings(root_dir, vim.api.nvim_get_current_buf())
+
+            config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
+                java = java_settings,
+            })
+            params.initializationOptions = params.initializationOptions or {}
+            params.initializationOptions.settings = vim.tbl_deep_extend(
+                "force",
+                params.initializationOptions.settings or {},
+                { java = java_settings }
+            )
+        end,
+    })
+
+    local attach_group = vim.api.nvim_create_augroup("jdtls_unmanaged_attach", { clear = true })
+    vim.api.nvim_create_autocmd("LspAttach", {
+        group = attach_group,
+        callback = function(args)
+            local client = vim.lsp.get_client_by_id(args.data.client_id)
+            if not client or client.name ~= "jdtls" then
+                return
+            end
+
+            local root_dir = client.config.root_dir
+            if not root_dir or has_build_system(root_dir) then
+                return
+            end
+
+            local buf_group = vim.api.nvim_create_augroup("jdtls_unmanaged_buf_" .. args.buf, { clear = true })
+            vim.api.nvim_create_autocmd("BufWritePost", {
+                group = buf_group,
+                buffer = args.buf,
+                callback = function()
+                    if has_build_system(root_dir) then
+                        return
+                    end
+
+                    local updated = build_unmanaged_settings(root_dir, args.buf)
+                    local current = ((client.config.settings or {}).java or {}).project or {}
+
+                    if not vim.deep_equal(current.sourcePaths, updated.project.sourcePaths) then
+                        client.config.settings = vim.tbl_deep_extend("force", client.config.settings or {}, {
+                            java = updated,
+                        })
+                        client:notify("workspace/didChangeConfiguration", {
+                            settings = client.config.settings,
+                        })
+                    end
+                end,
+            })
+        end,
+    })
 end
 
 local function run_javac()
@@ -108,6 +243,8 @@ local function run_java_test(single_method)
     vim.notify("Tests require a Maven (pom.xml) or Gradle (build.gradle) project.", vim.log.levels.WARN)
     return nil
 end
+
+setup_jdtls_unmanaged()
 
 return {
     name = "java",
