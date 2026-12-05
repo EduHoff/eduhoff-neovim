@@ -61,10 +61,10 @@ return {
                     end
 
                     vim.diagnostic.config(restricted)
-                    vim.notify("Warnings ocultos (apenas erros)", vim.log.levels.INFO)
+                    vim.notify("Warnings hidden (errors only)", vim.log.levels.INFO)
                 else
                     vim.diagnostic.config(saved_diag_config)
-                    vim.notify("Warnings visíveis", vim.log.levels.INFO)
+                    vim.notify("Warnings visible", vim.log.levels.INFO)
                 end
             end, { desc = "Diagnostics: Toggle warnings" })
         end,
