@@ -11,7 +11,7 @@ return {
     {
         "williamboman/mason.nvim",
         config = function()
-        require("mason").setup()
+            require("mason").setup()
         end,
     },
     {
@@ -21,8 +21,8 @@ return {
             require("mason-lspconfig").setup({
                 ensure_installed = servers,
             })
-            vim.lsp.config('*', {
-                capabilities = require('cmp_nvim_lsp').default_capabilities(),
+            vim.lsp.config("*", {
+                capabilities = require("cmp_nvim_lsp").default_capabilities(),
             })
 
             for _, lang in ipairs(languages) do
@@ -32,6 +32,41 @@ return {
                     })
                 end
             end
+
+            local warnings_hidden = false
+            local saved_diag_config = nil
+            local diag_fields = { "virtual_text", "virtual_lines", "signs", "underline" }
+
+            vim.keymap.set("n", "<leader>dw", function()
+                warnings_hidden = not warnings_hidden
+
+                if warnings_hidden then
+                    local current = vim.diagnostic.config()
+                    saved_diag_config = {}
+                    local restricted = {}
+                    local only_errors = { min = vim.diagnostic.severity.ERROR }
+
+                    for _, field in ipairs(diag_fields) do
+                        local val = current[field]
+                        if val ~= nil then
+                            saved_diag_config[field] = vim.deepcopy(val)
+                            if val == false then
+                                restricted[field] = false
+                            elseif type(val) == "table" then
+                                restricted[field] = vim.tbl_extend("force", val, { severity = only_errors })
+                            else
+                                restricted[field] = { severity = only_errors }
+                            end
+                        end
+                    end
+
+                    vim.diagnostic.config(restricted)
+                    vim.notify("Warnings ocultos (apenas erros)", vim.log.levels.INFO)
+                else
+                    vim.diagnostic.config(saved_diag_config)
+                    vim.notify("Warnings visíveis", vim.log.levels.INFO)
+                end
+            end, { desc = "Diagnostics: Toggle warnings" })
         end,
     },
     {
@@ -42,8 +77,8 @@ return {
             cmp.setup({
                 sources = { { name = "nvim_lsp" } },
                 mapping = cmp.mapping.preset.insert({
-                    ['<C-Space>'] = cmp.mapping.complete(),
-                    ['<CR>'] = cmp.mapping.confirm({ select = true }),
+                    ["<C-Space>"] = cmp.mapping.complete(),
+                    ["<CR>"] = cmp.mapping.confirm({ select = true }),
                 }),
             })
         end,
