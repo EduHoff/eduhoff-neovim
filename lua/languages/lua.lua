@@ -4,7 +4,7 @@ return {
     treesitter = { "lua" },
     runner = {
         run = function()
-            return "lua " .. vim.fn.shellescape(vim.fn.expand("%"))
+            return "lua " .. vim.fn.shellescape(vim.fn.expand("%:p"))
         end,
     },
     lsp_settings = {

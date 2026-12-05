@@ -55,7 +55,9 @@ return {
     lsp = "pyright",
     treesitter = { "python" },
     dap = "python",
-    formatter = "ruff format",
+    formatter = function()
+        return "ruff format " .. vim.fn.shellescape(vim.fn.expand("%:p"))
+    end,
     runner = {
         run = function()
             local py = vim.fn.shellescape(find_python_bin(vim.fn.expand("%:p:h")))
@@ -63,7 +65,9 @@ return {
         end,
         test_cursor = function()
             local py = vim.fn.shellescape(find_python_bin(vim.fn.expand("%:p:h")))
-            return py .. " -m pytest -k " .. vim.fn.expand("<cword>") .. " -s"
+            local file = vim.fn.shellescape(vim.fn.expand("%:p"))
+            local word = vim.fn.shellescape(vim.fn.expand("<cword>"))
+            return py .. " -m pytest " .. file .. " -k " .. word .. " -s"
         end,
         test_file = function()
             local py = vim.fn.shellescape(find_python_bin(vim.fn.expand("%:p:h")))

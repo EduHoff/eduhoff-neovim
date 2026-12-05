@@ -5,7 +5,7 @@ return {
     treesitter = { "bash" },
     runner = {
         run = function()
-            return "bash " .. vim.fn.shellescape(vim.fn.expand("%"))
+            return "bash " .. vim.fn.shellescape(vim.fn.expand("%:p"))
         end,
     },
 }

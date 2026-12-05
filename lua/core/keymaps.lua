@@ -12,6 +12,14 @@ local function get_current_language()
     return nil
 end
 
+local function get_current_dir()
+    local buf_dir = vim.fn.expand("%:p:h")
+    if buf_dir ~= "" and vim.fn.isdirectory(buf_dir) == 1 then
+        return buf_dir
+    end
+    return vim.fn.getcwd()
+end
+
 local function find_project_builder()
     local ft = vim.bo.filetype
     for _, builder in ipairs(builders) do
@@ -31,8 +39,12 @@ local function save_if_modified()
     end
 end
 
-local function open_runner_terminal(cmd)
-    vim.cmd("botright 15split | terminal " .. cmd)
+local function open_runner_terminal(cmd, cwd)
+    vim.cmd("botright 15split")
+    if cwd and cwd ~= "" then
+        vim.cmd("lcd " .. vim.fn.fnameescape(cwd))
+    end
+    vim.cmd("terminal " .. cmd)
     local buf = vim.api.nvim_get_current_buf()
 
     vim.api.nvim_create_autocmd("BufWinLeave", {
@@ -72,8 +84,7 @@ local function run_project_builder(builder, root_dir)
             return
         end
         save_if_modified()
-        local full_cmd = "cd " .. vim.fn.shellescape(root_dir) .. " && " .. choice.cmd
-        open_runner_terminal(full_cmd)
+        open_runner_terminal(choice.cmd, root_dir)
     end)
 end
 
@@ -105,7 +116,7 @@ local function run_language_action(action)
         return
     end
 
-    open_runner_terminal(cmd)
+    open_runner_terminal(cmd, get_current_dir())
 end
 
 local function format_code()
@@ -119,7 +130,12 @@ local function format_code()
             cmd = cmd()
         end
 
-        local output = vim.fn.system(cmd)
+        if not cmd then
+            return
+        end
+
+        local full_cmd = "cd " .. vim.fn.shellescape(get_current_dir()) .. " && " .. cmd
+        local output = vim.fn.system(full_cmd)
         if vim.v.shell_error == 0 then
             vim.cmd("checktime")
             vim.notify("Formatted with: " .. cmd, vim.log.levels.INFO)
