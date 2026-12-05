@@ -11,7 +11,7 @@ return {
     name = "GNU Make",
     priority = 20,
     markers = { "Makefile", "makefile", "GNUmakefile" },
-    filetypes = { "c", "cpp" },
+    filetypes = { "c", "cpp", "asm", "gas", "nasm", "vmasm" },
     get_actions = function(root_dir)
         local makefile = nil
         for _, name in ipairs({ "Makefile", "makefile", "GNUmakefile" }) do
@@ -45,7 +45,8 @@ return {
             end
         end
 
-        local has_bear = vim.fn.executable("bear") == 1
+        local is_c_cpp = vim.bo.filetype == "c" or vim.bo.filetype == "cpp"
+        local has_bear = is_c_cpp and vim.fn.executable("bear") == 1
         local compiledb_path = root_dir .. "/compile_commands.json"
         local has_valid_db = vim.fn.getfsize(compiledb_path) > 2
         local should_auto_bear = has_bear and not makefile_handles_db and not has_valid_db
