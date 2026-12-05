@@ -27,6 +27,9 @@ local function build_asm_debug()
         vim.notify("Active assembler does not support debug builds.", vim.log.levels.ERROR)
         return dap.ABORT
     end
+    if vim.bo.modified and vim.fn.expand("%:p") ~= "" then
+        vim.cmd("silent write")
+    end
     return assembler.build_debug()
 end
 
