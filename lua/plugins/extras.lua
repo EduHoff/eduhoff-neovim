@@ -10,6 +10,7 @@ return {
             spec = {
                 { "<leader>d", group = "Diagnostics" },
                 { "<leader>D", group = "Debug" },
+                { "<leader>g", group = "Git" },
             },
         },
     },
