@@ -1,7 +1,5 @@
-local languages = require("languages")
-local builders = require("builders")
-
 local function get_current_language()
+    local languages = require("languages")
     local ft = vim.bo.filetype
     for _, lang in ipairs(languages) do
         local filetypes = lang.filetypes or { lang.name }
@@ -21,6 +19,7 @@ local function get_current_dir()
 end
 
 local function find_project_builder()
+    local builders = require("builders")
     local ft = vim.bo.filetype
     for _, builder in ipairs(builders) do
         if not builder.filetypes or vim.tbl_contains(builder.filetypes, ft) then
@@ -148,9 +147,19 @@ local function format_code()
     vim.lsp.buf.format({ async = true })
 end
 
+local function open_diagnostic_float()
+    local _, winid = vim.diagnostic.open_float({
+        focusable = true,
+        border = "rounded",
+    })
+    if winid and vim.api.nvim_win_is_valid(winid) then
+        vim.api.nvim_set_current_win(winid)
+    end
+end
+
 vim.keymap.set("n", "<leader>bd", "<cmd>bdelete<cr>", { desc = "Close current buffer" })
 
-vim.keymap.set("n", "<leader>d", vim.diagnostic.open_float, { desc = "Show error/warning under cursor" })
+vim.keymap.set("n", "<leader>dd", open_diagnostic_float, { desc = "Diagnostics: Show & focus float" })
 vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "Code actions (auto-import, quick fix)" })
 vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, { desc = "Rename symbol" })
 vim.keymap.set("n", "<leader>fm", format_code, { desc = "Format current buffer or project" })

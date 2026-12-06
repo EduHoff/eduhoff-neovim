@@ -1,23 +1,28 @@
-local languages = require("languages")
-
-local servers = {}
-for _, lang in ipairs(languages) do
-    if lang.lsp then
-        table.insert(servers, lang.lsp)
-    end
-end
-
 return {
     {
         "williamboman/mason.nvim",
+        cmd = "Mason",
         config = function()
             require("mason").setup()
         end,
     },
     {
         "williamboman/mason-lspconfig.nvim",
-        dependencies = { "neovim/nvim-lspconfig" },
+        event = { "BufReadPre", "BufNewFile" },
+        dependencies = {
+            "williamboman/mason.nvim",
+            "neovim/nvim-lspconfig",
+            "hrsh7th/cmp-nvim-lsp",
+        },
         config = function()
+            local languages = require("languages")
+            local servers = {}
+            for _, lang in ipairs(languages) do
+                if lang.lsp then
+                    table.insert(servers, lang.lsp)
+                end
+            end
+
             require("mason-lspconfig").setup({
                 ensure_installed = servers,
             })
@@ -71,6 +76,7 @@ return {
     },
     {
         "hrsh7th/nvim-cmp",
+        event = "InsertEnter",
         dependencies = { "hrsh7th/cmp-nvim-lsp" },
         config = function()
             local cmp = require("cmp")

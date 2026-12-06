@@ -1,12 +1,3 @@
-local languages = require("languages")
-
-local debuggers = {}
-for _, lang in ipairs(languages) do
-    if lang.dap then
-        table.insert(debuggers, lang.dap)
-    end
-end
-
 return {
     {
         "mfussenegger/nvim-dap",
@@ -56,6 +47,14 @@ return {
             },
         },
         config = function()
+            local languages = require("languages")
+            local debuggers = {}
+            for _, lang in ipairs(languages) do
+                if lang.dap then
+                    table.insert(debuggers, lang.dap)
+                end
+            end
+
             local dap = require("dap")
             local dapui = require("dapui")
 
