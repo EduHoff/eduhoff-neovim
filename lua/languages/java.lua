@@ -1,3 +1,5 @@
+local java_util = require("util.java")
+
 local BUILD_MARKERS = {
     "pom.xml",
     "build.gradle",
@@ -7,46 +9,6 @@ local BUILD_MARKERS = {
     ".project",
     ".classpath",
 }
-
-local function get_package_name(bufnr)
-    local lines = vim.api.nvim_buf_get_lines(bufnr or 0, 0, 50, false)
-    for _, line in ipairs(lines) do
-        local pkg = line:match("^%s*package%s+([%w_.]+)%s*;")
-        if pkg then
-            return pkg
-        end
-    end
-    return nil
-end
-
-local function get_fqcn()
-    local class_name = vim.fn.expand("%:t:r")
-    local pkg = get_package_name()
-    return pkg and (pkg .. "." .. class_name) or class_name
-end
-
-local function get_method_under_cursor()
-    local cursor_line = vim.fn.line(".")
-    for lnum = cursor_line, 1, -1 do
-        local line = vim.fn.getline(lnum)
-        local method = line:match("void%s+([%w_]+)%s*%(")
-        if method then
-            return method
-        end
-    end
-    return nil
-end
-
-local function resolve_source_root(file_dir, pkg)
-    if not pkg then
-        return file_dir
-    end
-    local suffix = "/" .. pkg:gsub("%.", "/")
-    if file_dir:sub(-#suffix) == suffix then
-        return file_dir:sub(1, -#suffix - 1)
-    end
-    return file_dir
-end
 
 local function has_build_system(root_dir)
     for _, marker in ipairs(BUILD_MARKERS) do
@@ -84,8 +46,8 @@ local function detect_source_paths(root_dir, bufnr)
         local buf_name = vim.api.nvim_buf_get_name(bufnr)
         if buf_name ~= "" then
             local file_dir = vim.fn.fnamemodify(buf_name, ":p:h")
-            local pkg = get_package_name(bufnr)
-            local abs_src = resolve_source_root(file_dir, pkg):gsub("/+$", "")
+            local pkg = java_util.get_package_name(bufnr)
+            local abs_src = java_util.resolve_source_root(file_dir, pkg):gsub("/+$", "")
 
             if abs_src == root_dir then
                 return { "." }
@@ -181,9 +143,9 @@ local function run_javac()
 
     local file_path = vim.fn.expand("%:p")
     local file_dir = vim.fn.expand("%:p:h")
-    local pkg = get_package_name()
-    local fqcn = get_fqcn()
-    local src_root = resolve_source_root(file_dir, pkg)
+    local pkg = java_util.get_package_name()
+    local fqcn = java_util.get_fqcn()
+    local src_root = java_util.resolve_source_root(file_dir, pkg)
 
     local work_dir = file_dir
     local out_dir = vim.fn.stdpath("cache") .. "/javac"
@@ -206,8 +168,8 @@ end
 
 local function run_java_test(single_method)
     local class_name = vim.fn.expand("%:t:r")
-    local fqcn = get_fqcn()
-    local method = single_method and get_method_under_cursor() or nil
+    local fqcn = java_util.get_fqcn()
+    local method = single_method and java_util.get_method_under_cursor() or nil
 
     if single_method and not method then
         vim.notify("No test method found above cursor.", vim.log.levels.WARN)

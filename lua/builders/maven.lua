@@ -1,3 +1,5 @@
+local java_util = require("util.java")
+
 local function read_file(path)
     local f = io.open(path, "r")
     if not f then
@@ -22,14 +24,7 @@ local function get_current_fqcn()
     if vim.bo.filetype ~= "java" then
         return nil
     end
-    local class_name = vim.fn.expand("%:t:r")
-    for _, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, 50, false)) do
-        local pkg = line:match("^%s*package%s+([%w_.]+)%s*;")
-        if pkg then
-            return pkg .. "." .. class_name
-        end
-    end
-    return class_name
+    return java_util.get_fqcn(0)
 end
 
 return {
