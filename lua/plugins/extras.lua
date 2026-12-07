@@ -1,16 +1,24 @@
 return {
-    {
+{
         "folke/which-key.nvim",
         event = "VeryLazy",
         opts = {
-            expand = 5,
+            preset = "modern",
+            expand = 0,
+            layout = {
+                spacing = 4,
+            },
             triggers = {
                 { "<leader>", mode = { "n", "v" } },
             },
             spec = {
+                { "<leader>b", group = "Buffer" },
                 { "<leader>d", group = "Diagnostics" },
                 { "<leader>D", group = "Debug" },
+                { "<leader>f", group = "Find" },
                 { "<leader>g", group = "Git" },
+                { "<leader>s", group = "SQL" },
+                { "<leader>t", group = "Run / Test / Terminal" },
             },
         },
     },

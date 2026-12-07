@@ -164,7 +164,7 @@ vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "Code action
 vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, { desc = "Rename symbol" })
 vim.keymap.set("n", "<leader>fm", format_code, { desc = "Format current buffer or project" })
 
-vim.keymap.set("n", "<leader>tr", function() run_language_action("run") end, { desc = "Run project or file" })
+vim.keymap.set({ "n", "v" }, "<leader>tr", function() run_language_action("run") end, { desc = "Run project or file" })
 vim.keymap.set("n", "<leader>tt", function() run_language_action("test_cursor") end, { desc = "Run test under cursor" })
 vim.keymap.set("n", "<leader>tm", function() run_language_action("test_file") end, { desc = "Run tests in current file/module" })
 
