@@ -10,7 +10,7 @@ if errorlevel 1 (
 
 set "PATH=%USERPROFILE%\scoop\shims;%PATH%"
 
-call scoop install git 7zip neovim gcc tree-sitter ripgrep fd yazi nodejs-lts
+call scoop install git 7zip curl neovim gcc make tree-sitter ripgrep fd yazi nodejs-lts
 if errorlevel 1 (
     echo Failed to install dependencies.
     pause
@@ -21,6 +21,23 @@ call scoop bucket add extras >nul 2>&1
 call scoop install vcredist2022
 
 setx CC gcc >nul
+
+set "FONT_DIR=%LOCALAPPDATA%\Microsoft\Windows\Fonts"
+set "FONT_TMP=%TEMP%\jetbrains-nf"
+
+if not exist "%FONT_DIR%" mkdir "%FONT_DIR%"
+if exist "%FONT_TMP%" rmdir /s /q "%FONT_TMP%"
+mkdir "%FONT_TMP%"
+
+curl -fsSL -o "%FONT_TMP%\JetBrainsMono.zip" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
+if not errorlevel 1 (
+    7z e "%FONT_TMP%\JetBrainsMono.zip" -o"%FONT_TMP%" "JetBrainsMonoNerdFont-*.ttf" -y >nul
+    for %%F in ("%FONT_TMP%\JetBrainsMonoNerdFont-*.ttf") do (
+        copy /y "%%F" "%FONT_DIR%\" >nul
+        reg add "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts" /v "%%~nF (TrueType)" /t REG_SZ /d "%FONT_DIR%\%%~nxF" /f >nul
+    )
+)
+rmdir /s /q "%FONT_TMP%"
 
 set "NVIM_EXE=%USERPROFILE%\scoop\apps\neovim\current\bin\nvim.exe"
 
