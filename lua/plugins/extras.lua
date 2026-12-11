@@ -32,6 +32,8 @@ return {
 
         npairs.setup({})
 
+        npairs.get_rules("'")[1].not_filetypes = { "lisp" }
+
         npairs.add_rule(
             Rule("<", ">")
             :with_pair(cond.before_regex("[%w:]"))

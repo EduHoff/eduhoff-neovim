@@ -157,12 +157,21 @@ local function open_diagnostic_float()
     end
 end
 
-vim.keymap.set("n", "<leader>bd", "<cmd>bdelete<cr>", { desc = "Close current buffer" })
+local function go_to_definition()
+    if #vim.lsp.get_clients({ bufnr = 0 }) > 0 then
+        vim.lsp.buf.definition()
+    else
+        vim.notify("No active LSP client attached to current buffer", vim.log.levels.WARN)
+    end
+end
+
+vim.keymap.set("n", "<leader>bc", "<cmd>bdelete<cr>", { desc = "Close current buffer" })
 
 vim.keymap.set("n", "<leader>dd", open_diagnostic_float, { desc = "Diagnostics: Show & focus float" })
 vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "Code actions (auto-import, quick fix)" })
 vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, { desc = "Rename symbol" })
 vim.keymap.set("n", "<leader>fm", format_code, { desc = "Format current buffer or project" })
+vim.keymap.set("n", "<leader>gd", go_to_definition, { desc = "Go to definition" })
 
 vim.keymap.set({ "n", "v" }, "<leader>tr", function() run_language_action("run") end, { desc = "Run project or file" })
 vim.keymap.set("n", "<leader>tt", function() run_language_action("test_cursor") end, { desc = "Run test under cursor" })

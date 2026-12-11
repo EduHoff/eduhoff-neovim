@@ -1,3 +1,10 @@
+local function is_buffer_cmp_enabled()
+    if vim.b.cmp_buffer_enabled ~= nil then
+        return vim.b.cmp_buffer_enabled
+    end
+    return #vim.lsp.get_clients({ bufnr = 0 }) == 0
+end
+
 return {
     {
         "williamboman/mason.nvim",
@@ -77,11 +84,41 @@ return {
     {
         "hrsh7th/nvim-cmp",
         event = "InsertEnter",
-        dependencies = { "hrsh7th/cmp-nvim-lsp" },
+        dependencies = {
+            "hrsh7th/cmp-nvim-lsp",
+            "hrsh7th/cmp-buffer",
+        },
+        keys = {
+            {
+                "<leader>bd",
+                function()
+                    local next_state = not is_buffer_cmp_enabled()
+                    vim.b.cmp_buffer_enabled = next_state
+                    vim.notify(
+                        next_state and "Buffer completion enabled" or "Buffer completion disabled",
+                        vim.log.levels.INFO
+                    )
+                end,
+                desc = "Buffer: Toggle word completion",
+            },
+        },
         config = function()
             local cmp = require("cmp")
             cmp.setup({
-                sources = { { name = "nvim_lsp" } },
+                sources = {
+                    { name = "nvim_lsp" },
+                    {
+                        name = "buffer",
+                        option = {
+                            get_bufnrs = function()
+                                if not is_buffer_cmp_enabled() then
+                                    return {}
+                                end
+                                return { vim.api.nvim_get_current_buf() }
+                            end,
+                        },
+                    },
+                },
                 mapping = cmp.mapping.preset.insert({
                     ["<C-Space>"] = cmp.mapping.complete(),
                     ["<CR>"] = cmp.mapping.confirm({ select = true }),

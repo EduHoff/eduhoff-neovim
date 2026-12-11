@@ -172,7 +172,7 @@ return {
                     "-A", "clippy::module_name_repetitions",
                     "-A", "clippy::match_same_arms",
                     "-A", "clippy::expect_used",
-                    "-F", "clippy::unwrap_used",
+                    "-D", "clippy::unwrap_used",
                     "-D", "clippy::panic",
                     "-D", "clippy::clone_on_ref_ptr",
                     "-D", "clippy::rc_buffer",
