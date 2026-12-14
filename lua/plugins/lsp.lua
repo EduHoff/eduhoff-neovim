@@ -46,39 +46,76 @@ return {
             end
 
             local warnings_hidden = false
+            local errors_hidden = false
             local saved_diag_config = nil
             local diag_fields = { "virtual_text", "virtual_lines", "signs", "underline" }
 
-            vim.keymap.set("n", "<leader>dw", function()
-                warnings_hidden = not warnings_hidden
-
-                if warnings_hidden then
+            local function apply_diagnostic_filters()
+                if not saved_diag_config then
                     local current = vim.diagnostic.config()
                     saved_diag_config = {}
-                    local restricted = {}
-                    local only_errors = { min = vim.diagnostic.severity.ERROR }
-
                     for _, field in ipairs(diag_fields) do
-                        local val = current[field]
-                        if val ~= nil then
-                            saved_diag_config[field] = vim.deepcopy(val)
-                            if val == false then
-                                restricted[field] = false
-                            elseif type(val) == "table" then
-                                restricted[field] = vim.tbl_extend("force", val, { severity = only_errors })
-                            else
-                                restricted[field] = { severity = only_errors }
-                            end
+                        if current[field] ~= nil then
+                            saved_diag_config[field] = vim.deepcopy(current[field])
                         end
                     end
-
-                    vim.diagnostic.config(restricted)
-                    vim.notify("Warnings hidden (errors only)", vim.log.levels.INFO)
-                else
-                    vim.diagnostic.config(saved_diag_config)
-                    vim.notify("Warnings visible", vim.log.levels.INFO)
                 end
+
+                if not warnings_hidden and not errors_hidden then
+                    vim.diagnostic.config(vim.deepcopy(saved_diag_config))
+                    saved_diag_config = nil
+                    return
+                end
+
+                local severity_filter = nil
+                if warnings_hidden and not errors_hidden then
+                    severity_filter = { min = vim.diagnostic.severity.ERROR }
+                elseif not warnings_hidden and errors_hidden then
+                    severity_filter = { max = vim.diagnostic.severity.WARN }
+                end
+
+                local restricted = {}
+                for _, field in ipairs(diag_fields) do
+                    local val = saved_diag_config[field]
+                    if val ~= nil then
+                        if val == false or (warnings_hidden and errors_hidden) then
+                            restricted[field] = false
+                        elseif type(val) == "table" then
+                            restricted[field] = vim.tbl_extend("force", vim.deepcopy(val), { severity = severity_filter })
+                        else
+                            restricted[field] = { severity = severity_filter }
+                        end
+                    end
+                end
+
+                vim.diagnostic.config(restricted)
+            end
+
+            vim.keymap.set("n", "<leader>dw", function()
+                warnings_hidden = not warnings_hidden
+                apply_diagnostic_filters()
+
+                local msg
+                if warnings_hidden then
+                    msg = errors_hidden and "Warnings hidden (all diagnostics hidden)" or "Warnings hidden (errors only)"
+                else
+                    msg = errors_hidden and "Warnings visible (errors still hidden)" or "Warnings visible"
+                end
+                vim.notify(msg, vim.log.levels.INFO)
             end, { desc = "Diagnostics: Toggle warnings" })
+
+            vim.keymap.set("n", "<leader>de", function()
+                errors_hidden = not errors_hidden
+                apply_diagnostic_filters()
+
+                local msg
+                if errors_hidden then
+                    msg = warnings_hidden and "Errors hidden (all diagnostics hidden)" or "Errors hidden"
+                else
+                    msg = warnings_hidden and "Errors visible (warnings still hidden)" or "Errors visible"
+                end
+                vim.notify(msg, vim.log.levels.INFO)
+            end, { desc = "Diagnostics: Toggle errors" })
         end,
     },
     {
