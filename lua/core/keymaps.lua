@@ -200,6 +200,37 @@ local function go_to_definition()
     end
 end
 
+local saved_layout = nil
+local function toggle_window_zoom()
+    if #vim.api.nvim_tabpage_list_wins(0) <= 1 then
+        saved_layout = nil
+        return
+    end
+
+    if saved_layout then
+        vim.cmd(saved_layout)
+        saved_layout = nil
+        return
+    end
+
+    local win = vim.api.nvim_get_current_win()
+    local prev_h = vim.api.nvim_win_get_height(win)
+    local prev_w = vim.api.nvim_win_get_width(win)
+    local layout_before = vim.fn.winrestcmd()
+
+    vim.cmd("wincmd _ | wincmd |")
+
+    if vim.api.nvim_win_get_height(win) == prev_h and vim.api.nvim_win_get_width(win) == prev_w then
+        if vim.bo.buftype == "terminal" then
+            vim.cmd("resize 15")
+        else
+            vim.cmd("wincmd =")
+        end
+    else
+        saved_layout = layout_before
+    end
+end
+
 vim.keymap.set("n", "<leader>bc", "<cmd>bdelete<cr>", { desc = "Close current buffer" })
 
 vim.keymap.set("n", "<leader>dd", open_diagnostic_float, { desc = "Diagnostics: Show & focus float" })
@@ -214,3 +245,18 @@ vim.keymap.set("n", "<leader>tm", function() run_language_action("test_file") en
 
 vim.keymap.set("n", "<leader>ts", "<cmd>botright 15split | lcd %:p:h | terminal<cr><cmd>startinsert<cr>", { desc = "Open terminal at current file dir" })
 vim.keymap.set("n", "<leader>tS", "<cmd>botright 15split | terminal<cr><cmd>startinsert<cr>", { desc = "Open terminal at project root" })
+
+vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
+
+vim.keymap.set({ "n", "t" }, "<C-h>", "<C-\\><C-n><C-w>h", { desc = "Move to left window" })
+vim.keymap.set({ "n", "t" }, "<C-j>", "<C-\\><C-n><C-w>j", { desc = "Move to lower window" })
+vim.keymap.set({ "n", "t" }, "<C-k>", "<C-\\><C-n><C-w>k", { desc = "Move to upper window" })
+vim.keymap.set({ "n", "t" }, "<C-l>", "<C-\\><C-n><C-w>l", { desc = "Move to right window" })
+
+vim.keymap.set({ "n", "t" }, "<C-Up>", "<cmd>resize +4<cr>", { desc = "Increase window height" })
+vim.keymap.set({ "n", "t" }, "<C-Down>", "<cmd>resize -4<cr>", { desc = "Decrease window height" })
+vim.keymap.set({ "n", "t" }, "<C-Left>", "<cmd>vertical resize -4<cr>", { desc = "Decrease window width" })
+vim.keymap.set({ "n", "t" }, "<C-Right>", "<cmd>vertical resize +4<cr>", { desc = "Increase window width" })
+
+vim.keymap.set({ "n", "t" }, "<A-f>", toggle_window_zoom, { desc = "Toggle window zoom (fullscreen)" })
+vim.keymap.set("n", "<leader>tf", toggle_window_zoom, { desc = "Toggle window zoom (fullscreen)" })
