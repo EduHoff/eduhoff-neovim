@@ -190,7 +190,6 @@ return {
                     "-W", "clippy::unimplemented",
 
                     "-A", "clippy::missing_errors_doc",
-                    "-A", "clippy::missing-panics-doc",
                     "-A", "clippy::too_many_lines",
                 },
             },
