@@ -38,13 +38,49 @@ local function save_if_modified()
     end
 end
 
-local function open_runner_terminal(cmd, cwd)
-    vim.cmd("botright 15split")
+local function is_floating_win(win)
+    return vim.api.nvim_win_get_config(win).relative ~= ""
+end
+
+local function find_floating_win()
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if is_floating_win(win) and vim.api.nvim_win_get_config(win).focusable ~= false then
+            return win
+        end
+    end
+    return nil
+end
+
+local function create_floating_window(buf, title, width_ratio, height_ratio)
+    local width = math.floor(vim.o.columns * width_ratio)
+    local height = math.floor(vim.o.lines * height_ratio)
+
+    return vim.api.nvim_open_win(buf, true, {
+        relative = "editor",
+        width = width,
+        height = height,
+        row = math.floor((vim.o.lines - height) / 2),
+        col = math.floor((vim.o.columns - width) / 2),
+        style = "minimal",
+        border = "rounded",
+        title = " " .. title .. " ",
+        title_pos = "center",
+    })
+end
+
+local function open_terminal_float(cmd, cwd, title, start_insert)
+    local buf = vim.api.nvim_create_buf(false, true)
+    create_floating_window(buf, title, 0.85, 0.80)
+
     if cwd and cwd ~= "" then
         vim.cmd("lcd " .. vim.fn.fnameescape(cwd))
     end
-    vim.cmd("terminal " .. cmd)
-    local buf = vim.api.nvim_get_current_buf()
+
+    if cmd and cmd ~= "" then
+        vim.cmd("terminal " .. cmd)
+    else
+        vim.cmd("terminal")
+    end
 
     vim.api.nvim_create_autocmd("BufWinLeave", {
         buffer = buf,
@@ -64,6 +100,14 @@ local function open_runner_terminal(cmd, cwd)
             end)
         end,
     })
+
+    if start_insert then
+        vim.cmd("startinsert")
+    end
+end
+
+local function open_runner_terminal(cmd, cwd)
+    open_terminal_float(cmd, cwd, "Run: " .. cmd, false)
 end
 
 local function run_project_builder(builder, root_dir)
@@ -200,8 +244,96 @@ local function go_to_definition()
     end
 end
 
+local function switch_window(dir)
+    if vim.fn.mode() == "t" then
+        vim.cmd("stopinsert")
+    end
+
+    local cur = vim.api.nvim_get_current_win()
+    if is_floating_win(cur) then
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+            if not is_floating_win(win) then
+                vim.api.nvim_set_current_win(win)
+                return
+            end
+        end
+        return
+    end
+
+    vim.cmd("wincmd " .. dir)
+    if vim.api.nvim_get_current_win() == cur then
+        local float_win = find_floating_win()
+        if float_win then
+            vim.api.nvim_set_current_win(float_win)
+        end
+    end
+end
+
+local function resize_window(dh, dw)
+    local win = vim.api.nvim_get_current_win()
+    if is_floating_win(win) then
+        local cfg = vim.api.nvim_win_get_config(win)
+        local max_w = vim.o.columns - 2
+        local max_h = vim.o.lines - 4
+        local new_w = math.max(30, math.min(max_w, cfg.width + dw))
+        local new_h = math.max(8, math.min(max_h, cfg.height + dh))
+        cfg.width = new_w
+        cfg.height = new_h
+        cfg.row = math.floor((vim.o.lines - new_h) / 2)
+        cfg.col = math.floor((vim.o.columns - new_w) / 2)
+        vim.api.nvim_win_set_config(win, cfg)
+        return
+    end
+
+    if dh ~= 0 then
+        vim.cmd("resize " .. (dh > 0 and ("+" .. dh) or tostring(dh)))
+    end
+    if dw ~= 0 then
+        vim.cmd("vertical resize " .. (dw > 0 and ("+" .. dw) or tostring(dw)))
+    end
+end
+
 local saved_layout = nil
+local saved_float_size = nil
+
 local function toggle_window_zoom()
+    local win = vim.api.nvim_get_current_win()
+
+    if is_floating_win(win) then
+        local cfg = vim.api.nvim_win_get_config(win)
+        local max_w = vim.o.columns - 2
+        local max_h = vim.o.lines - 4
+
+        if saved_float_size then
+            cfg.width = saved_float_size.width
+            cfg.height = saved_float_size.height
+            cfg.row = math.floor((vim.o.lines - cfg.height) / 2)
+            cfg.col = math.floor((vim.o.columns - cfg.width) / 2)
+            vim.api.nvim_win_set_config(win, cfg)
+            saved_float_size = nil
+            return
+        end
+
+        if cfg.width >= max_w and cfg.height >= max_h then
+            cfg.width = math.floor(vim.o.columns * 0.85)
+            cfg.height = math.floor(vim.o.lines * 0.80)
+            cfg.row = math.floor((vim.o.lines - cfg.height) / 2)
+            cfg.col = math.floor((vim.o.columns - cfg.width) / 2)
+            vim.api.nvim_win_set_config(win, cfg)
+        else
+            saved_float_size = {
+                width = cfg.width,
+                height = cfg.height,
+            }
+            cfg.width = max_w
+            cfg.height = max_h
+            cfg.row = 0
+            cfg.col = 0
+            vim.api.nvim_win_set_config(win, cfg)
+        end
+        return
+    end
+
     if #vim.api.nvim_tabpage_list_wins(0) <= 1 then
         saved_layout = nil
         return
@@ -213,7 +345,6 @@ local function toggle_window_zoom()
         return
     end
 
-    local win = vim.api.nvim_get_current_win()
     local prev_h = vim.api.nvim_win_get_height(win)
     local prev_w = vim.api.nvim_win_get_width(win)
     local layout_before = vim.fn.winrestcmd()
@@ -243,20 +374,25 @@ vim.keymap.set({ "n", "v" }, "<leader>tr", function() run_language_action("run")
 vim.keymap.set("n", "<leader>tt", function() run_language_action("test_cursor") end, { desc = "Run test under cursor" })
 vim.keymap.set("n", "<leader>tm", function() run_language_action("test_file") end, { desc = "Run tests in current file/module" })
 
-vim.keymap.set("n", "<leader>ts", "<cmd>botright 15split | lcd %:p:h | terminal<cr><cmd>startinsert<cr>", { desc = "Open terminal at current file dir" })
-vim.keymap.set("n", "<leader>tS", "<cmd>botright 15split | terminal<cr><cmd>startinsert<cr>", { desc = "Open terminal at project root" })
+vim.keymap.set("n", "<leader>ts", function()
+    open_terminal_float(nil, get_current_dir(), "Terminal", true)
+end, { desc = "Open terminal at current file dir" })
+
+vim.keymap.set("n", "<leader>tS", function()
+    open_terminal_float(nil, vim.fn.getcwd(), "Terminal (root)", true)
+end, { desc = "Open terminal at project root" })
 
 vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
 
-vim.keymap.set({ "n", "t" }, "<C-h>", "<C-\\><C-n><C-w>h", { desc = "Move to left window" })
-vim.keymap.set({ "n", "t" }, "<C-j>", "<C-\\><C-n><C-w>j", { desc = "Move to lower window" })
-vim.keymap.set({ "n", "t" }, "<C-k>", "<C-\\><C-n><C-w>k", { desc = "Move to upper window" })
-vim.keymap.set({ "n", "t" }, "<C-l>", "<C-\\><C-n><C-w>l", { desc = "Move to right window" })
+vim.keymap.set({ "n", "t" }, "<C-h>", function() switch_window("h") end, { desc = "Move to left window" })
+vim.keymap.set({ "n", "t" }, "<C-j>", function() switch_window("j") end, { desc = "Move to lower window" })
+vim.keymap.set({ "n", "t" }, "<C-k>", function() switch_window("k") end, { desc = "Move to upper window" })
+vim.keymap.set({ "n", "t" }, "<C-l>", function() switch_window("l") end, { desc = "Move to right window" })
 
-vim.keymap.set({ "n", "t" }, "<C-Up>", "<cmd>resize +4<cr>", { desc = "Increase window height" })
-vim.keymap.set({ "n", "t" }, "<C-Down>", "<cmd>resize -4<cr>", { desc = "Decrease window height" })
-vim.keymap.set({ "n", "t" }, "<C-Left>", "<cmd>vertical resize -4<cr>", { desc = "Decrease window width" })
-vim.keymap.set({ "n", "t" }, "<C-Right>", "<cmd>vertical resize +4<cr>", { desc = "Increase window width" })
+vim.keymap.set({ "n", "t" }, "<C-Up>", function() resize_window(4, 0) end, { desc = "Increase window height" })
+vim.keymap.set({ "n", "t" }, "<C-Down>", function() resize_window(-4, 0) end, { desc = "Decrease window height" })
+vim.keymap.set({ "n", "t" }, "<C-Left>", function() resize_window(0, -4) end, { desc = "Decrease window width" })
+vim.keymap.set({ "n", "t" }, "<C-Right>", function() resize_window(0, 4) end, { desc = "Increase window width" })
 
 vim.keymap.set({ "n", "t" }, "<A-f>", toggle_window_zoom, { desc = "Toggle window zoom (fullscreen)" })
 vim.keymap.set("n", "<leader>tf", toggle_window_zoom, { desc = "Toggle window zoom (fullscreen)" })
